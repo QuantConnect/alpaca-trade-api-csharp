@@ -7,6 +7,8 @@ internal sealed class RateLimitHandler : IDisposable
 {
     private readonly ReaderWriterLockSlim _lock = new(LockRecursionPolicy.NoRecursion);
 
+    private static readonly Int64 _maxUnixTimeSeconds = DateTimeOffset.MaxValue.ToUnixTimeSeconds();
+
     private RateLimitValues _current;
 
     public void TryUpdate(
@@ -50,6 +52,21 @@ internal sealed class RateLimitHandler : IDisposable
             tryParseInt32(getHeaderValues("X-Ratelimit-Limit")?.FirstOrDefault()),
             tryParseInt32(getHeaderValues("X-Ratelimit-Remaining")?.FirstOrDefault()),
             tryParseInt64(getHeaderValues("X-Ratelimit-Reset")?.FirstOrDefault()).FromUnixTimeSeconds());
+
+    public static Boolean TryParse(
+        Func<String, IEnumerable<String>?> getHeaderValues,
+        out RateLimitValues rateLimitValues)
+    {
+        var reset = tryParseInt64(getHeaderValues("X-Ratelimit-Reset")?.FirstOrDefault());
+        if (reset <= 0 || reset > _maxUnixTimeSeconds)
+        {
+            rateLimitValues = default;
+            return false;
+        }
+
+        rateLimitValues = Parse(getHeaderValues);
+        return true;
+    }
 
     public void Dispose() => _lock.Dispose();
 

@@ -46,8 +46,10 @@ internal sealed class ClientWebSocketWrapper : IWebSocket
             (_client.HttpStatusCode == HttpStatusCode.TooManyRequests)
         {
             var headers = _client.HttpResponseHeaders;
-            throw new RateLimitExceededException(RateLimitHandler.Parse(
-                name => headers?.GetValueOrDefault(name)), exception);
+            throw RateLimitHandler.TryParse(
+                name => headers?.GetValueOrDefault(name), out var rateLimitValues)
+                ? new RateLimitExceededException(rateLimitValues, exception)
+                : new RateLimitExceededException(exception.Message, exception);
         }
     }
 #endif

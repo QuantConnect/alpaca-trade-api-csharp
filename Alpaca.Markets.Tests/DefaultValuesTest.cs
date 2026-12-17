@@ -129,6 +129,46 @@ public sealed class DefaultValuesTest
     }
 
     [Fact]
+    public void RateLimitHandlerTryParseWorks()
+    {
+        var headers = new Dictionary<String, IEnumerable<String>>
+        {
+            ["X-Ratelimit-Limit"] = ["10"],
+            ["X-Ratelimit-Remaining"] = ["0"],
+            ["X-Ratelimit-Reset"] = ["1797512126"]
+        };
+
+        Assert.True(RateLimitHandler.TryParse(
+            name => headers.GetValueOrDefault(name), out var rateLimitValues));
+
+        Assert.Equal(10, rateLimitValues.Limit);
+        Assert.Equal(0, rateLimitValues.Remaining);
+        Assert.Equal(new DateTime(2026, 12, 17, 12, 55, 26, DateTimeKind.Utc), rateLimitValues.ResetTimeUtc);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("bad")]
+    [InlineData("0")]
+    [InlineData("1797533790000")]
+    public void RateLimitHandlerTryParseRejectsUnusableReset(
+        String? reset)
+    {
+        var headers = new Dictionary<String, IEnumerable<String>>
+        {
+            ["X-Ratelimit-Limit"] = ["10"],
+            ["X-Ratelimit-Remaining"] = ["0"]
+        };
+        if (reset is not null)
+        {
+            headers["X-Ratelimit-Reset"] = [reset];
+        }
+
+        Assert.False(RateLimitHandler.TryParse(
+            name => headers.GetValueOrDefault(name), out _));
+    }
+
+    [Fact]
     public void RequestValidationExceptionWorks()
     {
         var defaultValue = new RequestValidationException();
