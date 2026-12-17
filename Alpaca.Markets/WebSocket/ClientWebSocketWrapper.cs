@@ -1,6 +1,10 @@
 ﻿using System.Buffers;
 using System.Net.WebSockets;
 
+#if NET8_0_OR_GREATER
+using System.Net;
+#endif
+
 #if !(NETSTANDARD2_1 || NET6_0_OR_GREATER)
 using System.Runtime.InteropServices;
 #endif
@@ -22,8 +26,31 @@ internal sealed class ClientWebSocketWrapper : IWebSocket
         // unsolicited PONG messages are used as a keep-alive heartbeat.
         // The default is <see cref="TimeSpan.Zero"/>.
         _client.Options.KeepAliveInterval = TimeSpan.FromSeconds(5);
+#if NET8_0_OR_GREATER
+        _client.Options.CollectHttpResponseDetails = true;
+        return connectAsync(uri, cancellationToken);
+#else
         return _client.ConnectAsync(uri, cancellationToken);
+#endif
     }
+
+#if NET8_0_OR_GREATER
+    private async Task connectAsync(
+        Uri uri, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await _client.ConnectAsync(uri, cancellationToken).ConfigureAwait(false);
+        }
+        catch (WebSocketException exception) when
+            (_client.HttpStatusCode == HttpStatusCode.TooManyRequests)
+        {
+            var headers = _client.HttpResponseHeaders;
+            throw new RateLimitExceededException(RateLimitHandler.Parse(
+                name => headers?.GetValueOrDefault(name)), exception);
+        }
+    }
+#endif
 
     public ValueTask SendAsync(
         ReadOnlySequence<Byte> buffer)
