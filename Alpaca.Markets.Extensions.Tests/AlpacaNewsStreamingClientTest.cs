@@ -105,6 +105,41 @@ public sealed class AlpacaNewsStreamingClientTest
         }
     }
 
+    [Theory]
+    [InlineData(true, 0)]
+    [InlineData(false, 1)]
+    public async Task RateLimitErrorsHandlingWithReconnectWorks(
+        Boolean retryNotAWebSocket,
+        Int32 expectedErrorsCount)
+    {
+        var errors = new List<Exception>();
+
+        var client = createMockClient(
+            client => client.GetNewsSubscription(It.IsAny<String>()));
+
+        var parameters = new ReconnectionParameters();
+        if (!retryNotAWebSocket)
+        {
+            parameters.RetryWebSocketErrorCodes.Clear();
+        }
+
+        using var wrapped = client.Object.WithReconnect(parameters);
+
+        wrapped.OnError += errors.Add;
+
+        var exception = new RateLimitExceededException(
+            "429", new WebSocketException(WebSocketError.NotAWebSocket));
+        // ReSharper disable once MethodHasAsyncOverload
+        client.Raise(streamingClient => streamingClient.OnError += null, exception);
+
+        wrapped.OnError -= errors.Add;
+
+        await wrapped.DisconnectAsync();
+
+        Assert.Equal(expectedErrorsCount, errors.Count);
+        Assert.All(errors, error => Assert.Same(exception, error));
+    }
+
     [Fact]
     public Task OnNormalErrorWithReconnectWorks() => 
         onErrorWithReconnectWorks<InvalidOperationException>();

@@ -100,6 +100,75 @@ public sealed class DefaultValuesTest
     }
 
     [Fact]
+    public void RateLimitExceededExceptionWorks()
+    {
+        var defaultValue = new RateLimitExceededException();
+
+        Assert.NotNull(defaultValue.Message);
+        Assert.Null(defaultValue.InnerException);
+        Assert.Null(defaultValue.RateLimitValues);
+
+        var message = Guid.NewGuid().ToString("N");
+        var withMessage = new RateLimitExceededException(message);
+
+        Assert.Equal(message, withMessage.Message);
+        Assert.Null(withMessage.InnerException);
+
+        var withInnerException = new RateLimitExceededException(message, defaultValue);
+
+        Assert.Equal(message, withInnerException.Message);
+        Assert.Equal(defaultValue, withInnerException.InnerException);
+
+        IRateLimitValues rateLimitValues = new RateLimitValues(
+            10, 0, new DateTime(2026, 12, 17, 12, 55, 26, DateTimeKind.Utc));
+        var withRateLimitValues = new RateLimitExceededException(rateLimitValues, defaultValue);
+
+        Assert.Equal(rateLimitValues, withRateLimitValues.RateLimitValues);
+        Assert.Equal(defaultValue, withRateLimitValues.InnerException);
+        Assert.Contains("429", withRateLimitValues.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void RateLimitHandlerTryParseWorks()
+    {
+        var headers = new Dictionary<String, IEnumerable<String>>
+        {
+            ["X-Ratelimit-Limit"] = ["10"],
+            ["X-Ratelimit-Remaining"] = ["0"],
+            ["X-Ratelimit-Reset"] = ["1797512126"]
+        };
+
+        Assert.True(RateLimitHandler.TryParse(
+            name => headers.GetValueOrDefault(name), out var rateLimitValues));
+
+        Assert.Equal(10, rateLimitValues.Limit);
+        Assert.Equal(0, rateLimitValues.Remaining);
+        Assert.Equal(new DateTime(2026, 12, 17, 12, 55, 26, DateTimeKind.Utc), rateLimitValues.ResetTimeUtc);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("bad")]
+    [InlineData("0")]
+    [InlineData("1797533790000")]
+    public void RateLimitHandlerTryParseRejectsUnusableReset(
+        String? reset)
+    {
+        var headers = new Dictionary<String, IEnumerable<String>>
+        {
+            ["X-Ratelimit-Limit"] = ["10"],
+            ["X-Ratelimit-Remaining"] = ["0"]
+        };
+        if (reset is not null)
+        {
+            headers["X-Ratelimit-Reset"] = [reset];
+        }
+
+        Assert.False(RateLimitHandler.TryParse(
+            name => headers.GetValueOrDefault(name), out _));
+    }
+
+    [Fact]
     public void RequestValidationExceptionWorks()
     {
         var defaultValue = new RequestValidationException();

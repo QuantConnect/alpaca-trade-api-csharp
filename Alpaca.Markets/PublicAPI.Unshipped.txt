@@ -9,3 +9,9 @@
 *REMOVED*Alpaca.Markets.IAccountConfiguration.DayTradeMarginCallProtection.set -> void
 Alpaca.Markets.ChangeOrderRequest.Trail.get -> decimal?
 Alpaca.Markets.ChangeOrderRequest.Trail.set -> void
+Alpaca.Markets.RateLimitExceededException
+Alpaca.Markets.RateLimitExceededException.RateLimitExceededException() -> void
+Alpaca.Markets.RateLimitExceededException.RateLimitExceededException(Alpaca.Markets.IRateLimitValues! rateLimitValues, System.Exception! inner) -> void
+Alpaca.Markets.RateLimitExceededException.RateLimitExceededException(string! message) -> void
+Alpaca.Markets.RateLimitExceededException.RateLimitExceededException(string! message, System.Exception! inner) -> void
+Alpaca.Markets.RateLimitExceededException.RateLimitValues.get -> Alpaca.Markets.IRateLimitValues?

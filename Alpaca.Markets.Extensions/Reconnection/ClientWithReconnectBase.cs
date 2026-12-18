@@ -234,6 +234,10 @@ internal abstract class ClientWithReconnectBase<TClient> : IStreamingClient
                 return handleSocketException(_reconnectionParameters.RetryWebSocketErrorCodes,
                     webSocketException.WebSocketErrorCode, webSocketException);
 
+            case RateLimitExceededException { InnerException: WebSocketException webSocketException }:
+                return handleSocketException(_reconnectionParameters.RetryWebSocketErrorCodes,
+                    webSocketException.WebSocketErrorCode, exception);
+
             case RestClientErrorException:
                 OnError?.Invoke(exception);
                 break;
